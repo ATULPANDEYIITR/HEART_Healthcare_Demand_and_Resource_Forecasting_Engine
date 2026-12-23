@@ -28,10 +28,17 @@ def test_forecast_creates_daily_dates_and_selects_a_model() -> None:
     ]
 
 
-@pytest.mark.parametrize("demand", [True, "12", 10**10000, float("inf")])
+@pytest.mark.parametrize("demand", [True, "12", float("inf")])
 def test_forecast_rejects_invalid_direct_observation_values(demand: object) -> None:
     observations = sample_observations()
     observations[0] = Observation(observations[0].day, "icu_beds", demand)
+    with pytest.raises(ValueError, match="Demand values"):
+        run_forecast(observations, 2, "naive")
+
+
+def test_forecast_rejects_integer_outside_float_range() -> None:
+    observations = sample_observations()
+    observations[0] = Observation(observations[0].day, "icu_beds", 10**10000)
     with pytest.raises(ValueError, match="Demand values"):
         run_forecast(observations, 2, "naive")
 

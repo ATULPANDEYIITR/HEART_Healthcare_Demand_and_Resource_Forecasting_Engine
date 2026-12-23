@@ -71,13 +71,15 @@ def test_metrics_and_averages_handle_large_finite_values() -> None:
     assert metrics["wape_percent"] == pytest.approx(100)
 
 
-@pytest.mark.parametrize(
-    "history",
-    [[True, 1], ["2", 1], [10**10000, 1]],
-)
+@pytest.mark.parametrize("history", [[True, 1], ["2", 1]])
 def test_invalid_numeric_history_is_rejected(history: list[object]) -> None:
     with pytest.raises(ValueError):
         forecast_values(history, 1, "naive")
+
+
+def test_integer_outside_float_range_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        forecast_values([10**10000, 1], 1, "naive")
 
 
 @pytest.mark.parametrize(
