@@ -30,6 +30,11 @@ def test_read_demand_csv_sorts_rows_by_resource_and_date(tmp_path) -> None:
         ("date,resource,demand\n2026-01-01,icu,-1\n2026-01-02,icu,2\n", "non-negative"),
         ("date,resource,demand\n2026-01-01,icu,nan\n2026-01-02,icu,2\n", "finite"),
         ("day,resource,demand\n2026-01-01,icu,1\n", "must include"),
+        ("date,date,resource,demand\n2026-01-01,2026-01-01,icu,1\n", "unique"),
+        ("date,resource,demand\n2026-01-01,icu\n2026-01-02,icu,2\n", "incomplete"),
+        ("date,resource,demand\n2026-01-01,icu,1,extra\n2026-01-02,icu,2\n", "incomplete"),
+        ("date,resource,demand\n2026-1-1,icu,1\n2026-01-02,icu,2\n", "YYYY-MM-DD"),
+        ("date,resource,demand\n2026-01-01,icu\x00,1\n2026-01-02,icu\x00,2\n", "printable"),
     ],
 )
 def test_invalid_demand_csv_is_rejected(tmp_path, body: str, message: str) -> None:
@@ -45,4 +50,21 @@ def test_capacity_csv_validates_integer_capacity(tmp_path) -> None:
     assert read_capacity_csv(path) == {"icu": 12, "ward": 40}
     path.write_text("resource,capacity\nicu,1.5\n", encoding="utf-8")
     with pytest.raises(ValueError, match="non-negative integer"):
+        read_capacity_csv(path)
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("resource,capacity\nicu,-1\n", "non-negative integer"),
+        ("resource,capacity\nicu,10\nicu,12\n", "duplicate"),
+        ("resource,capacity\nicu\n", "incomplete"),
+        ("resource,capacity\nicu,10,extra\n", "incomplete"),
+        ("resource,capacity\nicu,10.5\n", "non-negative integer"),
+    ],
+)
+def test_invalid_capacity_csv_is_rejected(tmp_path, body: str, message: str) -> None:
+    path = tmp_path / "bad_capacity.csv"
+    path.write_text(body, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
         read_capacity_csv(path)
