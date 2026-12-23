@@ -42,11 +42,11 @@ def run_forecast(
             raise ValueError(
                 "Resource names must be non-empty and at most 120 printable characters."
             )
-        if isinstance(observation.demand, bool):
+        if isinstance(observation.demand, (bool, str, bytes)):
             raise ValueError("Demand values must be finite and non-negative numbers.")
         try:
             demand = float(observation.demand)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError("Demand values must be finite and non-negative numbers.") from exc
         if not math.isfinite(demand) or demand < 0:
             raise ValueError("Demand values must be finite and non-negative numbers.")

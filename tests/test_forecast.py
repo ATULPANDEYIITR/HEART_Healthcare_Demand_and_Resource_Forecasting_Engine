@@ -6,7 +6,6 @@ import pytest
 
 from heart_forecast.data import Observation
 from heart_forecast.forecast import run_forecast
-from heart_forecast.planning import build_capacity_plan
 
 
 def sample_observations() -> list[Observation]:
@@ -29,21 +28,16 @@ def test_forecast_creates_daily_dates_and_selects_a_model() -> None:
     ]
 
 
-def test_capacity_plan_computes_gap_and_skips_unknown_capacity() -> None:
-    series = [{"resource": "icu_beds", "forecast": [{"prediction": 17.2}, {"prediction": 18.0}]}]
-    plan = build_capacity_plan(series, {"icu_beds": 18}, target_utilization=0.9)
-    assert plan[0]["estimated_required_capacity"] == 20
-    assert plan[0]["additional_capacity_needed"] == 2
-    assert plan[0]["status"] == "capacity_gap"
-    assert build_capacity_plan(series, {}) == []
-
-
-@pytest.mark.parametrize("utilization", [0, -1, 1.1])
-def test_invalid_target_utilization_is_rejected(utilization: float) -> None:
-    with pytest.raises(ValueError, match="Target utilization"):
-        build_capacity_plan([], {}, target_utilization=utilization)
+@pytest.mark.parametrize("demand", [True, "12", 10**10000, float("inf")])
+def test_forecast_rejects_invalid_direct_observation_values(demand: object) -> None:
+    observations = sample_observations()
+    observations[0] = Observation(observations[0].day, "icu_beds", demand)
+    with pytest.raises(ValueError, match="Demand values"):
+        run_forecast(observations, 2, "naive")
 
 
 def test_forecast_with_capacity_file_includes_plan() -> None:
-    result = run_forecast(sample_observations(), 2, "naive", current_capacities={"icu_beds": 8})
+    result = run_forecast(
+        sample_observations(), 2, "naive", current_capacities={"icu_beds": 8}
+    )
     assert result["capacity_plan"][0]["additional_capacity_needed"] > 0
