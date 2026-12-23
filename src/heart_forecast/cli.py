@@ -41,8 +41,7 @@ def _positive_float(value: str) -> float:
 
 
 def _write_json(payload: object, output: str | None) -> None:
-    serialized = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "
-"
+    serialized = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     if output is None or output == "-":
         sys.stdout.write(serialized)
         return
@@ -51,9 +50,13 @@ def _write_json(payload: object, output: str | None) -> None:
     temporary_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", newline="
-", dir=destination.parent,
-            prefix=f".{destination.name}.", suffix=".tmp", delete=False,
+            "w",
+            encoding="utf-8",
+            newline="\n",
+            dir=destination.parent,
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+            delete=False,
         ) as handle:
             temporary_name = handle.name
             handle.write(serialized)
