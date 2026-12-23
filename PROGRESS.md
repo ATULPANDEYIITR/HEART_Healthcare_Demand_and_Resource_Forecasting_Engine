@@ -14,52 +14,52 @@
 ## Completed implementation
 
 - Added the installable `heart-healthcare-forecasting` Python package using only the standard library at runtime.
-- Added daily demand CSV validation, duplicate/gap detection, and optional capacity CSV validation.
+- Added daily demand CSV validation, duplicate/gap detection, and optional capacity CSV validation, including malformed row and header checks.
 - Added naive, moving-average, linear-trend, and seasonal-naive forecasts.
-- Added expanding-window one-step-ahead backtesting, automatic lowest-MAE eligible baseline selection, and MAE/RMSE/WAPE.
-- Added optional capacity sizing based on peak demand, target utilization, and safety factor.
+- Added expanding-window backtesting aligned to the requested forecast horizon when sufficient history is available; short series use a one-day evaluation fallback.
+- Added a configurable forecast lead time to the standalone `evaluate` CLI.
+- Added automatic lowest-MAE eligible baseline selection, MAE/RMSE/WAPE, and signed mean-error bias.
+- Added scaled numerical calculations for large finite values and explicit overflow errors.
+- Added optional capacity sizing based on peak demand, target utilization, and safety factor, with validation for malformed forecasts, duplicate resource series, invalid assumptions, and numeric overflow.
 - Added `forecast` and `evaluate` CLI commands, JSON output, environment defaults, and atomic output-file replacement.
-- Added synthetic sample demand/capacity CSVs and 29 automated tests.
+- Added synthetic sample demand/capacity CSVs and **68 automated tests**.
 - Added README, PLAN, CHANGELOG, SECURITY, architecture, data-format, and limitations documentation.
-- Added Ruff/pytest/compile CI across Python 3.11-3.15, wheel builds, CLI smoke checks, Docker image build, and Docker Compose runtime validation.
-- Added monthly Dependabot checks, a non-root Dockerfile, read-only Compose configuration, and environment/gitignore safeguards.
+- Added Ruff/pytest/compile CI across Python 3.11-3.15, wheel builds, documented CLI smoke checks, Docker image builds, and network-isolated Docker Compose runtime validation.
+- Added monthly Dependabot checks for Python packages, Docker base images, and GitHub Actions.
+- Added a non-root Docker image, read-only filesystem, no-new-privileges, dropped capabilities, no-network Compose service, and read-only sample data mount.
 - The tool accepts aggregated operational demand only. It does not process patient identifiers or provide clinical recommendations.
 
 ## Verification
 
 ### Local execution
 
-- Editable install: passed with `python -m pip install --no-deps --no-build-isolation -e .`.
-- Tests: **29 passed** on Python 3.13.5.
-- Python compilation: passed with `python -m compileall -q src tests`.
-- Forecast CLI integration: passed for all three synthetic resource series, including capacity estimates.
-- Backtest CLI integration: passed for all three synthetic resource series.
-- Local Ruff and Docker were unavailable; the hosted CI runner performed those checks.
+- Earlier editable install, baseline tests (**29 passed**), Python compilation, forecast CLI, and backtest CLI passed locally on Python 3.13.5.
+- Ruff and Docker were not installed in the local execution environment; the hosted CI runner performed those checks.
+- A fresh local Git clone was blocked by DNS/network access to GitHub.
 
 ### GitHub Actions
 
-- Earlier full matrix run [51229221559](https://github.com/ATULPANDEYIITR/HEART_Healthcare_Demand_and_Resource_Forecasting_Engine/actions/runs/51229221559) passed lint, tests, and compilation on Python 3.11-3.15.
-- Full build matrix run [51229473407](https://github.com/ATULPANDEYIITR/HEART_Healthcare_Demand_and_Resource_Forecasting_Engine/actions/runs/51229473407) passed install, lint, tests, wheel build, and compilation on Python 3.11-3.15; the Docker image build passed on Python 3.15.
-- Latest run [51230913837](https://github.com/ATULPANDEYIITR/HEART_Healthcare_Demand_and_Resource_Forecasting_Engine/actions/runs/51230913837), for commit `58299cfee58949d2078938dcbd7d781b7b0e465e`: Python 3.11, 3.12, 3.14, and 3.15 completed successfully. The Python 3.15 job passed lint, tests, the documented CLI smoke test, wheel build, Docker image build, Docker Compose execution, JSON parsing, and compilation. Python 3.13 remained queued at the last status check; it had passed the earlier full matrix run.
-- The first Compose checks exposed stdout contamination from Compose lifecycle messages, not a container failure. The diagnostic run confirmed the container exited with code 0 and produced valid forecast JSON. CI now uses quiet Compose progress, and the latest Python 3.15 Compose smoke test passed.
+- Full five-version run [51231314303](https://github.com/ATULPANDEYIITR/HEART_Healthcare_Demand_and_Resource_Forecasting_Engine/actions/runs/51231314303) passed on Python 3.11-3.15 before the latest refinements.
+- The current code run [51234960430](https://github.com/ATULPANDEYIITR/HEART_Healthcare_Demand_and_Resource_Forecasting_Engine/actions/runs/51234960430) passed on all five versions: Python 3.11, 3.12, 3.13, 3.14, and 3.15.
+- Each matrix job passed install, Ruff lint, tests, the README CLI smoke check, wheel build, and Python compilation.
+- The Python 3.15 job also passed Docker image build, the network-isolated Docker Compose invocation, and JSON output parsing.
+- The test suite reported **68 passed** on the Python 3.15 job.
+- Earlier Compose checks revealed progress messages contaminating stdout capture. Diagnostics confirmed the container exited successfully and produced valid JSON. Quiet Compose progress fixed the CI capture.
 
-## Commits
+## Recent commits
 
-- `3af7e5d` `docs: add delivery plan and progress tracking`
-- `0ab991a` `feat: implement healthcare demand forecasting engine`
-- `d806ea9` `chore: add CI, container delivery, and project documentation`
-- `85537c4` `fix: preserve newline escapes in CLI and CSV tests`
-- `ce03e25` `ci: verify wheel and container image builds`
-- `16cefd0` `test: smoke-test documented CLI and container runtime`
-- `5c35a7d` `fix: make Compose runtime invocation explicit`
-- `ed2bffc` `fix: define the complete Compose entrypoint`
-- `d143e38` `ci: add container runtime diagnostics`
-- `58299cf` `ci: isolate Compose progress from JSON output`
+- `42f34e2` `fix: stabilize forecast metrics for large demand values`
+- `f2a87af` `fix: validate capacity assumptions and forecast entries`
+- `9233f18` `test: avoid oversized integer formatting during collection`
+- `b644261` `security: isolate batch container networking`
+- `33e95dd` `test: expand CSV and CLI boundary coverage`
+- `083108e` `feat: align model evaluation with forecast horizon`
+
+Earlier implementation commits and delivery details are retained in the repository history.
 
 ## Pending / limitations
 
 - The backup branch is present, but a Git tag named `backup-before-agent` and a release tag remain unavailable through the connected GitHub interface.
-- The latest run's Python 3.13 job was still queued when this file was updated; a preceding run passed all five Python versions.
-- A local fresh clone could not be performed due to DNS/network access to GitHub. GitHub Actions provided clean hosted checkouts and installed/built the repository there.
-- No live URL is applicable: HEART is a CLI/container batch application. The Docker image is built in CI but is not published to a registry or deployed to a paid/hosted service.
+- The local clone could not be completed because of execution-environment DNS/network access to GitHub; hosted Actions used clean GitHub checkouts.
+- No live URL is applicable: HEART is a CLI/container batch application. The Docker image is built in CI but is not published to a registry or deployed to a hosted service.
 - No production dataset was supplied, so the sample datasets are synthetic. Forecast accuracy on real facility data has not been established.

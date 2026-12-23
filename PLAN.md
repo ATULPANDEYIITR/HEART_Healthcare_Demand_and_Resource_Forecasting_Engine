@@ -14,16 +14,17 @@ HEART (Healthcare Demand and Resource Forecasting Engine) produces transparent s
 - [x] Expose a configurable forecast horizon for standalone evaluation.
 - [x] Estimate capacity from peak forecast demand, target utilization, and a safety factor, with numeric-range and input validation.
 - [x] Provide an installable Python package, CLI, versioned JSON output, sample data, and environment defaults.
-- [x] Add automated tests, Ruff linting, Python 3.11-3.15 CI, wheel builds, and monthly Dependabot checks.
+- [x] Add automated tests, Ruff linting, Python 3.11-3.15 CI, wheel builds, CLI smoke tests, and monthly Dependabot checks.
 - [x] Provide a non-root, network-isolated Docker image and read-only Compose example.
-- [x] Document setup, usage, configuration, architecture, deployment, privacy, and troubleshooting.
+- [x] Verify the Docker Compose batch run and validate its JSON output in hosted CI.
+- [x] Document setup, usage, configuration, architecture, deployment, privacy, modeling limitations, and troubleshooting.
 - [ ] Create backup and release Git tags. The connected GitHub interface does not expose tag or release creation; the original commit is preserved on the `backup-before-agent` branch.
 
 ## Prioritized milestones and decisions
 
 1. **Core forecasting:** deterministic statistical baselines and Python standard library only.
 2. **Data quality and evaluation:** consecutive daily observations, reject gaps, chronological expanding-window evaluation at a meaningful forecast lead time.
-3. **Operational capacity planning:** `ceil(peak forecast * safety factor / target utilization)`, validated against numeric range.
+3. **Operational capacity planning:** `ceil(peak forecast * safety factor / target utilization)`, with validation for unsafe assumptions and numeric overflow.
 4. **Delivery and controls:** installable CLI, JSON output, tests, CI, Dependabot, and a non-root network-isolated container.
 
 ## Delivery boundaries
