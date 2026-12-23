@@ -1,0 +1,23 @@
+services:
+  forecast:
+    build: .
+    profiles: ["tools"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    volumes:
+      - ./data:/data:ro
+    command:
+      - forecast
+      - --input
+      - /data/sample_daily_demand.csv
+      - --horizon
+      - "14"
+      - --method
+      - auto
+      - --output
+      - "-"
