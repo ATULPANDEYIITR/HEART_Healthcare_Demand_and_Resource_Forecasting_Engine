@@ -129,7 +129,7 @@ Build and run the example with Docker Compose:
 docker compose --profile tools run --rm forecast
 ~~~
 
-The container runs as a non-root user, has a read-only root filesystem, mounts sample input read-only, and writes JSON to stdout. To forecast another dataset, place the CSV in data/ and adjust the Compose command or invoke the image with the desired heart-forecast arguments.
+The container runs as a non-root user with no network access, drops Linux capabilities, enables no-new-privileges, uses a read-only root filesystem, mounts sample input read-only, and writes JSON to stdout. To forecast another dataset, place the CSV in data/ and adjust the Compose command or invoke the image with the desired heart-forecast arguments.
 
 ## Deployment
 
