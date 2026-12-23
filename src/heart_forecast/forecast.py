@@ -26,6 +26,8 @@ def run_forecast(
     """Forecast each resource series and optionally compare required capacity."""
     if method not in (*METHODS, "auto"):
         raise ValueError(f"Unknown method '{method}'. Choose auto or: {', '.join(METHODS)}.")
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or not 1 <= horizon <= 365:
+        raise ValueError("Horizon must be an integer between 1 and 365.")
     if not observations:
         raise ValueError("At least one resource series is required.")
     grouped: dict[str, list[Observation]] = defaultdict(list)
@@ -70,11 +72,21 @@ def run_forecast(
                     f"gap after {previous.day}."
                 )
         history = [row.demand for row in rows]
-        evaluation = evaluate_methods(
-            history,
-            min(7, len(history) - 1),
-            window=window,
-            season_length=season_length,
+
+        # Compare at the requested forecast lead time when enough history exists.
+        # Short series use a one-day evaluation rather than an unstable tiny holdout.
+        evaluation_horizon = horizon if len(history) >= horizon + 5 else 1
+        evaluation_origins = min(7, len(history) - evaluation_horizon - 1)
+        evaluation = (
+            evaluate_methods(
+                history,
+                evaluation_origins,
+                window=window,
+                season_length=season_length,
+                forecast_horizon=evaluation_horizon,
+            )
+            if evaluation_origins > 0
+            else []
         )
         selected = evaluation[0]["method"] if method == "auto" and evaluation else method
         if method == "auto" and not evaluation:
@@ -97,6 +109,7 @@ def run_forecast(
                 "selected_method": selected,
                 "history_points": len(rows),
                 "last_observation_date": last_day.isoformat(),
+                "evaluation_horizon_days": evaluation_horizon,
                 "evaluation": evaluation,
                 "forecast": points,
             }

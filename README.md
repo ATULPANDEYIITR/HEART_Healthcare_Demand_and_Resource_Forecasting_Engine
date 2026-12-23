@@ -5,8 +5,8 @@ HEART is a small, transparent forecasting toolkit for **aggregated daily healthc
 ## Features
 
 - Four inspectable forecasting baselines: naive, moving average, linear trend, and seasonal naive.
-- Automatic model selection using expanding-window, one-step-ahead historical evaluation.
-- MAE, RMSE, and WAPE diagnostics for model comparison.
+- Automatic model selection using expanding-window evaluation aligned to the requested forecast horizon when enough history exists.
+- Forecast evaluation reports signed mean-error bias alongside MAE, RMSE, and WAPE.
 - Optional capacity planning with a target utilization and explicit safety factor.
 - Strict daily CSV validation and stable JSON output for downstream tools.
 - Python CLI, automated tests and CI, and a non-root Docker image.
@@ -55,10 +55,10 @@ Forecast all resources for 14 days using automatic baseline selection:
 heart-forecast forecast --input data/sample_daily_demand.csv --horizon 14 --method auto --output forecast.json
 ~~~
 
-Evaluate candidate methods on the most recent seven observations:
+Evaluate candidate methods at a three-day lead time over five historical forecast origins:
 
 ~~~bash
-heart-forecast evaluate --input data/sample_daily_demand.csv --test-size 7
+heart-forecast evaluate --input data/sample_daily_demand.csv --test-size 5 --forecast-horizon 3
 ~~~
 
 Include an optional capacity comparison:
@@ -88,13 +88,15 @@ Explicit command-line options override environment defaults.
 - **Moving average:** repeats the mean of the latest window observations.
 - **Linear trend:** fits a least-squares line to the observed series; negative projected demand is clipped to zero.
 - **Seasonal naive:** repeats the most recent complete seasonal pattern, for example the last seven days for a weekly pattern.
-- **Auto:** evaluates eligible methods using expanding-window one-step-ahead predictions over the most recent holdout (up to seven days) and chooses the lowest-MAE method. It is a simple baseline selector, not a trained machine-learning model.
+- **Auto:** when at least five more observations than the requested horizon are available, evaluates eligible methods at that same lead time using up to seven expanding-window historical origins and chooses the lowest-MAE method. With shorter history, it falls back to one-step evaluation. It is a simple baseline selector, not a trained machine-learning model.
+
+The `evaluate` command uses one-day-ahead evaluation by default. Set `--forecast-horizon` to compare models at another lead time. `--test-size` counts historical forecast origins, not the forecast days.
 
 Reported MAE, RMSE, and mean error are in the units of the input series. Positive mean error indicates overforecasting; negative mean error indicates underforecasting. WAPE is a percentage and is null when the held-out actuals sum to zero. Error metrics use scaled calculations to avoid avoidable overflow for large finite demand values. Capacity required is calculated as ceil(peak forecast demand * safety factor / target utilization). The result is a mathematical scenario estimate. Set utilization and safety factor according to local operating policy and validate assumptions with the responsible operations team.
 
 ## Output
 
-The forecast command emits JSON with schema version, horizon, selected method per resource, recent backtest diagnostics, daily predictions, and (when capacity input is supplied) a capacity plan. The output deliberately does not label model results as confidence intervals or clinical risk estimates.
+The forecast command emits JSON with schema version, horizon, selected method per resource, evaluation lead time and diagnostics, daily predictions, and (when capacity input is supplied) a capacity plan. The output deliberately does not label model results as confidence intervals or clinical risk estimates.
 
 ## Architecture
 
@@ -119,7 +121,7 @@ pytest -q
 python -m compileall -q src tests
 ~~~
 
-GitHub Actions runs linting, tests, and compilation on Python 3.11 through 3.15 for pushes to main, pull requests, and manual runs. Dependabot checks Python and GitHub Actions dependencies monthly.
+GitHub Actions runs linting, tests, CLI smoke checks, wheel builds, and compilation on Python 3.11 through 3.15 for pushes to main, pull requests, and manual runs. It also builds and runs the network-isolated Docker Compose example. Dependabot checks Python, Docker images, and GitHub Actions dependencies monthly.
 
 ## Docker
 

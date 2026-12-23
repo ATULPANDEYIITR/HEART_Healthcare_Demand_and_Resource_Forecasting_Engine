@@ -105,7 +105,7 @@ def error_metrics(
 
     Positive mean_error indicates overforecasting; negative mean_error indicates
     underforecasting. WAPE is a percentage and is null when actual demand sums to 0.
-    Scaled calculations avoid avoidable overflow for large finite demand values.
+    Scaled calculations reduce overflow risk for large finite demand values.
     """
     if len(actual) == 0 or len(actual) != len(predicted):
         raise ValueError("Actual and predicted values must have the same non-zero length.")
@@ -163,27 +163,60 @@ def evaluate_methods(
     *,
     window: int = 7,
     season_length: int = 7,
+    forecast_horizon: int = 1,
 ) -> list[dict[str, float | int | str | None]]:
-    """Evaluate baselines with expanding-window, one-step-ahead backtesting."""
+    """Compare methods using expanding-window forecasts at a requested lead time.
+
+    Each historical origin trains on observations strictly before that origin.
+    The metric compares the forecast at the requested horizon with its actual value.
+    """
     values = _validate_history(history)
+    if (
+        isinstance(forecast_horizon, bool)
+        or not isinstance(forecast_horizon, int)
+        or not 1 <= forecast_horizon <= 365
+    ):
+        raise ValueError("Forecast horizon must be an integer between 1 and 365.")
+    if isinstance(window, bool) or not isinstance(window, int) or window < 1:
+        raise ValueError("Moving-average window must be a positive integer.")
+    if (
+        isinstance(season_length, bool)
+        or not isinstance(season_length, int)
+        or season_length < 2
+    ):
+        raise ValueError("Season length must be an integer of at least 2.")
+
+    available_origins = len(values) - forecast_horizon - 1
+    if available_origins < 1:
+        raise ValueError(
+            f"History must contain at least {forecast_horizon + 2} observations "
+            "for this forecast horizon."
+        )
     if (
         isinstance(test_size, bool)
         or not isinstance(test_size, int)
-        or not 1 <= test_size < len(values)
+        or not 1 <= test_size <= available_origins
     ):
-        raise ValueError("Test size must be an integer from 1 to series length minus 1.")
+        raise ValueError(
+            f"Test size must be an integer from 1 to {available_origins} "
+            "for this forecast horizon."
+        )
 
     results: list[dict[str, float | int | str | None]] = []
-    start = len(values) - test_size
+    start = len(values) - forecast_horizon - test_size + 1
     for method in METHODS:
         actual: list[float] = []
         predicted: list[float] = []
         try:
-            for index in range(start, len(values)):
+            for origin in range(start, start + test_size):
                 prediction = forecast_values(
-                    values[:index], 1, method, window=window, season_length=season_length
-                )[0]
-                actual.append(values[index])
+                    values[:origin],
+                    forecast_horizon,
+                    method,
+                    window=window,
+                    season_length=season_length,
+                )[-1]
+                actual.append(values[origin + forecast_horizon - 1])
                 predicted.append(prediction)
         except ValueError:
             continue

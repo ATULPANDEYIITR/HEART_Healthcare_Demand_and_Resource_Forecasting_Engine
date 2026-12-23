@@ -94,7 +94,15 @@ def build_parser() -> argparse.ArgumentParser:
         "evaluate", help="backtest candidate models on held-out recent days"
     )
     evaluate.add_argument("--input", required=True, help="CSV with date,resource,demand columns")
-    evaluate.add_argument("--test-size", type=_bounded_int(1, 364), default=7, help="held-out days")
+    evaluate.add_argument(
+        "--test-size", type=_bounded_int(1, 364), default=7, help="historical forecast origins"
+    )
+    evaluate.add_argument(
+        "--forecast-horizon",
+        type=_bounded_int(1, 365),
+        default=1,
+        help="days ahead to evaluate at each historical origin",
+    )
     evaluate.add_argument("--window", type=_bounded_int(1, 365), default=7)
     evaluate.add_argument("--season-length", type=_bounded_int(2, 365), default=7)
     evaluate.add_argument("--output", help="JSON output path, or - for stdout")
@@ -129,7 +137,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 groups.setdefault(observation.resource, []).append(observation.demand)
             payload = {
                 "schema_version": "1.0",
-                "test_size_days": args.test_size,
+                "test_size_origins": args.test_size,
+                "forecast_horizon_days": args.forecast_horizon,
                 "series": [
                     {
                         "resource": resource,
@@ -138,6 +147,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                             args.test_size,
                             window=args.window,
                             season_length=args.season_length,
+                            forecast_horizon=args.forecast_horizon,
                         ),
                     }
                     for resource, values in sorted(groups.items())

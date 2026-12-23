@@ -30,7 +30,7 @@ def test_forecast_cli_writes_json_file(tmp_path) -> None:
     assert payload["series"][0]["forecast"][0]["prediction"] == 11
 
 
-def test_evaluate_cli_prints_json_with_bias_metric(capsys, tmp_path) -> None:
+def test_evaluate_cli_supports_requested_horizon(capsys, tmp_path) -> None:
     source = tmp_path / "demand.csv"
     source.write_text(
         (
@@ -39,8 +39,19 @@ def test_evaluate_cli_prints_json_with_bias_metric(capsys, tmp_path) -> None:
         ),
         encoding="utf-8",
     )
-    assert main(["evaluate", "--input", str(source), "--test-size", "1"]) == 0
+    assert main(
+        [
+            "evaluate",
+            "--input",
+            str(source),
+            "--test-size",
+            "1",
+            "--forecast-horizon",
+            "2",
+        ]
+    ) == 0
     payload = json.loads(capsys.readouterr().out)
+    assert payload["forecast_horizon_days"] == 2
     assert payload["series"][0]["resource"] == "icu"
     assert "mean_error" in payload["series"][0]["evaluation"][0]
 

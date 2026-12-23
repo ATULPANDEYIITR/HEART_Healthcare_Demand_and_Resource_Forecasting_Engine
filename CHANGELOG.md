@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Aligned automatic baseline selection with the requested forecast horizon when sufficient daily history is available; retained a one-day fallback for shorter series.
+- Added a configurable lead time to the standalone backtesting command.
+- Added signed forecast-bias reporting and numeric-stability safeguards for very large finite values.
+- Tightened capacity assumptions, malformed forecast entry validation, CSV boundary handling, and CLI failure messages.
+- Isolated the batch container from the network and added Docker base-image update checks.
+
 ## 0.1.0 - 2026-12-23
 
 - Added a Python package for aggregated daily healthcare operational demand forecasting.

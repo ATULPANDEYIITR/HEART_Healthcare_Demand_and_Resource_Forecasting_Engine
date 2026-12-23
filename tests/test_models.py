@@ -98,3 +98,18 @@ def test_expanding_window_evaluation_returns_supported_models() -> None:
     assert results
     assert results[0]["mae"] is not None
     assert all(item["observations"] == 2 for item in results)
+
+
+def test_backtesting_evaluates_the_requested_forecast_horizon() -> None:
+    history = [float(value) for value in range(1, 13)]
+    results = evaluate_methods(
+        history, test_size=3, forecast_horizon=3, season_length=7
+    )
+    linear = next(result for result in results if result["method"] == "linear_trend")
+    assert linear["mae"] == pytest.approx(0)
+    assert linear["observations"] == 3
+
+
+def test_backtesting_rejects_horizon_without_enough_history() -> None:
+    with pytest.raises(ValueError, match="at least 4 observations"):
+        evaluate_methods([1, 2, 3], test_size=1, forecast_horizon=2)

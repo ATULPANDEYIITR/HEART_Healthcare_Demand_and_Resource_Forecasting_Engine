@@ -23,9 +23,19 @@ def test_forecast_creates_daily_dates_and_selects_a_model() -> None:
     assert series["selected_method"] in {
         "naive", "moving_average", "linear_trend", "seasonal_naive"
     }
+    assert series["evaluation_horizon_days"] == 3
+    assert series["evaluation"]
+    assert all(metric["observations"] == 7 for metric in series["evaluation"])
     assert [point["date"] for point in series["forecast"]] == [
         "2026-01-22", "2026-01-23", "2026-01-24"
     ]
+
+
+def test_short_history_falls_back_to_one_step_model_evaluation() -> None:
+    result = run_forecast(sample_observations()[:5], 14, "auto")
+    series = result["series"][0]
+    assert series["evaluation_horizon_days"] == 1
+    assert series["evaluation"]
 
 
 @pytest.mark.parametrize("demand", [True, "12", float("inf")])

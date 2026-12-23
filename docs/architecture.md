@@ -3,9 +3,11 @@
 HEART is a Python command-line batch application. It has no network listener, database, external service, or runtime package dependency.
 
 1. data.py reads UTF-8 CSV files, parses ISO dates and numeric demand, rejects duplicate date/resource pairs, and verifies at least two consecutive daily points per resource.
-2. models.py exposes naive, moving-average, linear-trend, and seasonal-naive methods. It also calculates MAE, RMSE, and WAPE, and evaluates models with expanding-window one-step-ahead backtesting.
-3. forecast.py groups each resource's observations, performs optional baseline selection, and generates daily dates and predictions.
-4. planning.py optionally calculates estimated required capacity and the difference from supplied current capacity.
-5. cli.py serializes a versioned JSON result to stdout or atomically replaces a selected output file.
+2. models.py exposes naive, moving-average, linear-trend, and seasonal-naive methods. It calculates MAE, RMSE, signed mean error, and WAPE, and evaluates models with expanding-window forecasts at a configurable lead time.
+3. forecast.py groups each resource's observations, evaluates candidate methods at the requested horizon when sufficient history is available (otherwise at one day), and generates daily predictions.
+4. planning.py optionally calculates estimated required capacity and the difference from supplied current capacity, with validation for numeric range and planning assumptions.
+5. cli.py serializes a versioned JSON result to stdout or atomically replaces a selected output file. Its evaluate command supports an explicit forecast horizon.
+
+Each backtest origin uses only observations available before that origin. The prediction is compared with the observation at the requested lead time. This keeps the evaluation chronological and avoids using future observations during fitting.
 
 The code keeps data loading, statistical baselines, orchestration, capacity arithmetic, and command-line behavior separate so they can be tested independently. All forecasts are deterministic for identical input and options.
