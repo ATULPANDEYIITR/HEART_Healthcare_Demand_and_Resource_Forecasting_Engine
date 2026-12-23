@@ -43,16 +43,7 @@ jobs:
       - name: Run Docker Compose example
         if: matrix.python-version == '3.15'
         run: |
-          set +e
-          docker compose --profile tools run -T --name heart-compose-smoke forecast > /tmp/heart-compose.json
-          compose_status=$?
-          set -e
-          if docker inspect heart-compose-smoke --format 'entrypoint={{json .Config.Entrypoint}} cmd={{json .Config.Cmd}} path={{.Path}} args={{json .Args}} exit={{.State.ExitCode}} error={{.State.Error}}'; then
-            docker logs heart-compose-smoke || true
-            docker rm heart-compose-smoke > /dev/null
-          fi
-          echo "Captured stdout bytes: $(wc -c < /tmp/heart-compose.json)"
-          test "$compose_status" -eq 0
+          docker compose --progress quiet --profile tools run --rm -T forecast > /tmp/heart-compose.json
           python -m json.tool /tmp/heart-compose.json > /dev/null
       - name: Compile Python sources
         run: python -m compileall -q src tests
