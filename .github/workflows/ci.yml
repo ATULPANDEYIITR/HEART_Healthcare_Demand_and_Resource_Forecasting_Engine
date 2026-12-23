@@ -31,10 +31,19 @@ jobs:
         run: ruff check .
       - name: Run tests
         run: pytest -q
+      - name: Smoke-test documented CLI
+        run: |
+          heart-forecast forecast --input data/sample_daily_demand.csv --horizon 3 --method auto --output /tmp/heart-forecast.json
+          python -m json.tool /tmp/heart-forecast.json > /dev/null
       - name: Build wheel
         run: python -m pip wheel . --no-deps --wheel-dir dist
       - name: Build container image
         if: matrix.python-version == '3.15'
         run: docker build --pull --tag heart-forecast:ci .
+      - name: Run Docker Compose example
+        if: matrix.python-version == '3.15'
+        run: |
+          docker compose --profile tools run --rm forecast > /tmp/heart-compose.json
+          python -m json.tool /tmp/heart-compose.json > /dev/null
       - name: Compile Python sources
         run: python -m compileall -q src tests
