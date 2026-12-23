@@ -31,5 +31,10 @@ jobs:
         run: ruff check .
       - name: Run tests
         run: pytest -q
+      - name: Build wheel
+        run: python -m pip wheel . --no-deps --wheel-dir dist
+      - name: Build container image
+        if: matrix.python-version == '3.15'
+        run: docker build --pull --tag heart-forecast:ci .
       - name: Compile Python sources
         run: python -m compileall -q src tests
