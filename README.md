@@ -90,7 +90,7 @@ Explicit command-line options override environment defaults.
 - **Seasonal naive:** repeats the most recent complete seasonal pattern, for example the last seven days for a weekly pattern.
 - **Auto:** evaluates eligible methods using expanding-window one-step-ahead predictions over the most recent holdout (up to seven days) and chooses the lowest-MAE method. It is a simple baseline selector, not a trained machine-learning model.
 
-Reported MAE and RMSE are in the units of the input series. WAPE is a percentage and is null when the held-out actuals sum to zero. Capacity required is calculated as ceil(peak forecast demand * safety factor / target utilization). The result is a mathematical scenario estimate. Set utilization and safety factor according to local operating policy and validate assumptions with the responsible operations team.
+Reported MAE, RMSE, and mean error are in the units of the input series. Positive mean error indicates overforecasting; negative mean error indicates underforecasting. WAPE is a percentage and is null when the held-out actuals sum to zero. Error metrics use scaled calculations to avoid avoidable overflow for large finite demand values. Capacity required is calculated as ceil(peak forecast demand * safety factor / target utilization). The result is a mathematical scenario estimate. Set utilization and safety factor according to local operating policy and validate assumptions with the responsible operations team.
 
 ## Output
 

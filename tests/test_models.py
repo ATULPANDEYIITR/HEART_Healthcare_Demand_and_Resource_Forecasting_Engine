@@ -46,8 +46,49 @@ def test_error_metrics_and_zero_denominator() -> None:
     metrics = error_metrics([10, 20], [12, 18])
     assert metrics["mae"] == 2
     assert metrics["rmse"] == pytest.approx(2)
+    assert metrics["mean_error"] == 0
     assert metrics["wape_percent"] == pytest.approx(4 / 30 * 100)
     assert error_metrics([0, 0], [0, 0])["wape_percent"] is None
+
+
+@pytest.mark.parametrize(
+    ("actual", "predicted", "expected_bias"),
+    [([10], [13], 3), ([10], [7], -3)],
+)
+def test_mean_error_shows_over_and_underforecast_bias(
+    actual: list[float], predicted: list[float], expected_bias: float
+) -> None:
+    assert error_metrics(actual, predicted)["mean_error"] == expected_bias
+
+
+def test_metrics_and_averages_handle_large_finite_values() -> None:
+    assert forecast_values([1e308, 1e308], 1, "moving_average") == [1e308]
+    assert forecast_values([1e308, 1e308], 1, "linear_trend") == [1e308]
+    metrics = error_metrics([1e308, 1e308], [0, 0])
+    assert metrics["mae"] == pytest.approx(1e308)
+    assert metrics["rmse"] == pytest.approx(1e308)
+    assert metrics["mean_error"] == pytest.approx(-1e308)
+    assert metrics["wape_percent"] == pytest.approx(100)
+
+
+@pytest.mark.parametrize(
+    "history",
+    [[True, 1], ["2", 1], [10**10000, 1]],
+)
+def test_invalid_numeric_history_is_rejected(history: list[object]) -> None:
+    with pytest.raises(ValueError):
+        forecast_values(history, 1, "naive")
+
+
+@pytest.mark.parametrize(
+    ("actual", "predicted"),
+    [([True], [1]), ([1], ["1"]), ([float("inf")], [1])],
+)
+def test_invalid_numeric_metric_inputs_are_rejected(
+    actual: list[object], predicted: list[object]
+) -> None:
+    with pytest.raises(ValueError):
+        error_metrics(actual, predicted)
 
 
 def test_expanding_window_evaluation_returns_supported_models() -> None:

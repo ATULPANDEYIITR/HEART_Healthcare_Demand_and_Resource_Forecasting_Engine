@@ -8,13 +8,23 @@ from collections.abc import Sequence
 METHODS = ("naive", "moving_average", "linear_trend", "seasonal_naive")
 
 
+def _finite_non_negative(value: object, label: str) -> float:
+    """Convert a numeric value and reject booleans, text, overflow, NaN, and infinity."""
+    if isinstance(value, (bool, str, bytes)):
+        raise ValueError(f"{label} must be a finite, non-negative number.")
+    try:
+        converted = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a finite, non-negative number.") from exc
+    if not math.isfinite(converted) or converted < 0:
+        raise ValueError(f"{label} must be a finite, non-negative number.")
+    return converted
+
+
 def _validate_history(history: Sequence[float]) -> list[float]:
     if len(history) < 2:
         raise ValueError("At least two observations are required for forecasting.")
-    values = [float(value) for value in history]
-    if any(not math.isfinite(value) or value < 0 for value in values):
-        raise ValueError("History values must be finite, non-negative numbers.")
-    return values
+    return [_finite_non_negative(value, "History values") for value in history]
 
 
 def forecast_values(
@@ -49,20 +59,36 @@ def forecast_values(
 
     if method == "moving_average":
         recent = values[-min(window, len(values)) :]
-        level = sum(recent) / len(recent)
+        scale = max(recent)
+        if scale == 0:
+            level = 0.0
+        else:
+            normalized_mean = math.fsum(value / scale for value in recent) / len(recent)
+            level = scale * normalized_mean
         return [level] * horizon
 
     if method == "linear_trend":
         count = len(values)
+        scale = max(values)
+        if scale == 0:
+            return [0.0] * horizon
+        normalized = [value / scale for value in values]
         mean_x = (count - 1) / 2
-        mean_y = sum(values) / count
-        denominator = sum((index - mean_x) ** 2 for index in range(count))
-        slope = sum(
+        mean_y = math.fsum(normalized) / count
+        denominator = math.fsum((index - mean_x) ** 2 for index in range(count))
+        numerator = math.fsum(
             (index - mean_x) * (value - mean_y)
-            for index, value in enumerate(values)
-        ) / denominator
+            for index, value in enumerate(normalized)
+        )
+        slope = numerator / denominator
         intercept = mean_y - slope * mean_x
-        return [max(0.0, intercept + slope * (count + step)) for step in range(horizon)]
+        predictions = [
+            max(0.0, intercept + slope * (count + step)) * scale
+            for step in range(horizon)
+        ]
+        if any(not math.isfinite(value) for value in predictions):
+            raise ValueError("Linear-trend forecast exceeds the supported numeric range.")
+        return predictions
 
     if len(values) < season_length:
         raise ValueError(
@@ -75,21 +101,60 @@ def forecast_values(
 def error_metrics(
     actual: Sequence[float], predicted: Sequence[float]
 ) -> dict[str, float | int | None]:
-    """Return MAE, RMSE and WAPE (as a percentage; null if actuals sum to 0)."""
-    if not actual or len(actual) != len(predicted):
+    """Return MAE, RMSE, signed mean error, and WAPE.
+
+    Positive mean_error indicates overforecasting; negative mean_error indicates
+    underforecasting. WAPE is a percentage and is null when actual demand sums to 0.
+    Scaled calculations avoid avoidable overflow for large finite demand values.
+    """
+    if len(actual) == 0 or len(actual) != len(predicted):
         raise ValueError("Actual and predicted values must have the same non-zero length.")
-    if any(not math.isfinite(float(value)) or float(value) < 0 for value in (*actual, *predicted)):
-        raise ValueError("Metric inputs must be finite and non-negative.")
-    errors = [
-        float(forecast) - float(observed)
-        for observed, forecast in zip(actual, predicted, strict=True)
+    actual_values = [_finite_non_negative(value, "Actual values") for value in actual]
+    predicted_values = [
+        _finite_non_negative(value, "Predicted values") for value in predicted
     ]
-    absolute = [abs(error) for error in errors]
-    mae = sum(absolute) / len(errors)
-    rmse = math.sqrt(sum(error * error for error in errors) / len(errors))
-    denominator = sum(float(value) for value in actual)
-    wape = (sum(absolute) / denominator * 100) if denominator else None
-    return {"observations": len(errors), "mae": mae, "rmse": rmse, "wape_percent": wape}
+    errors = [
+        forecast - observed
+        for observed, forecast in zip(actual_values, predicted_values, strict=True)
+    ]
+    scale = max(
+        max(actual_values, default=0.0),
+        max((abs(error) for error in errors), default=0.0),
+    )
+    if scale == 0:
+        return {
+            "observations": len(errors),
+            "mae": 0.0,
+            "rmse": 0.0,
+            "mean_error": 0.0,
+            "wape_percent": None,
+        }
+
+    normalized_errors = [error / scale for error in errors]
+    normalized_absolute = [abs(error) for error in normalized_errors]
+    mean_absolute_error = math.fsum(normalized_absolute) / len(errors)
+    mae = scale * mean_absolute_error
+    rmse = scale * math.sqrt(
+        math.fsum(error * error for error in normalized_errors) / len(errors)
+    )
+    mean_error = scale * (math.fsum(normalized_errors) / len(errors))
+    normalized_actual = math.fsum(value / scale for value in actual_values)
+    wape = (
+        math.fsum(normalized_absolute) / normalized_actual * 100
+        if normalized_actual
+        else None
+    )
+    if not all(math.isfinite(value) for value in (mae, rmse, mean_error)):
+        raise ValueError("Error metrics exceed the supported numeric range.")
+    if wape is not None and not math.isfinite(wape):
+        raise ValueError("WAPE exceeds the supported numeric range.")
+    return {
+        "observations": len(errors),
+        "mae": mae,
+        "rmse": rmse,
+        "mean_error": mean_error,
+        "wape_percent": wape,
+    }
 
 
 def evaluate_methods(
