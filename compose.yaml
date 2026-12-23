@@ -11,6 +11,10 @@ services:
       - /tmp:rw,noexec,nosuid,size=16m
     volumes:
       - ./data:/data:ro
+    entrypoint:
+      - python
+      - -m
+      - heart_forecast
     command:
       - forecast
       - --input

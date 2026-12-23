@@ -43,7 +43,7 @@ jobs:
       - name: Run Docker Compose example
         if: matrix.python-version == '3.15'
         run: |
-          docker compose --profile tools run --rm forecast > /tmp/heart-compose.json
+          docker compose --profile tools run --rm -T forecast > /tmp/heart-compose.json
           python -m json.tool /tmp/heart-compose.json > /dev/null
       - name: Compile Python sources
         run: python -m compileall -q src tests
