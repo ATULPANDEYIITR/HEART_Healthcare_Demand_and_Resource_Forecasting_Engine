@@ -12,10 +12,7 @@ services:
     volumes:
       - ./data:/data:ro
     entrypoint:
-      - python
-      - -m
-      - heart_forecast
-    command:
+      - heart-forecast
       - forecast
       - --input
       - /data/sample_daily_demand.csv
