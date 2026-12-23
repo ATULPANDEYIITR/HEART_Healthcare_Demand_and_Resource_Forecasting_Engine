@@ -6,26 +6,29 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Logs
-*.log
-
-# Environment files
-.env
-.env.*
-
 # Python
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
-*.egg-info/
-dist/
 build/
+dist/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary output
+*.log
+*.tmp
+forecast.json
 
 # Jupyter
 .ipynb_checkpoints/

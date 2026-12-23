@@ -1,0 +1,151 @@
+"""Command-line interface for forecasting and chronological backtesting."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+import tempfile
+from collections.abc import Sequence
+from pathlib import Path
+
+from . import __version__
+from .config import Settings
+from .data import read_capacity_csv, read_demand_csv
+from .forecast import run_forecast
+from .models import METHODS, evaluate_methods
+
+
+def _bounded_int(minimum: int, maximum: int):
+    def parse(value: str) -> int:
+        try:
+            parsed = int(value)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError("must be an integer") from exc
+        if not minimum <= parsed <= maximum:
+            raise argparse.ArgumentTypeError(f"must be between {minimum} and {maximum}")
+        return parsed
+
+    return parse
+
+
+def _positive_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be numeric") from exc
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a finite number greater than zero")
+    return parsed
+
+
+def _write_json(payload: object, output: str | None) -> None:
+    serialized = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "
+"
+    if output is None or output == "-":
+        sys.stdout.write(serialized)
+        return
+    destination = Path(output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", newline="
+", dir=destination.parent,
+            prefix=f".{destination.name}.", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary_name = handle.name
+            handle.write(serialized)
+            handle.flush()
+        Path(temporary_name).replace(destination)
+    finally:
+        if temporary_name and Path(temporary_name).exists():
+            Path(temporary_name).unlink()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="heart-forecast",
+        description="Forecast daily healthcare operational demand from aggregated CSV data.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    forecast = commands.add_parser("forecast", help="forecast one or more resource series")
+    forecast.add_argument("--input", required=True, help="CSV with date,resource,demand columns")
+    forecast.add_argument("--horizon", type=_bounded_int(1, 365), help="forecast days (1-365)")
+    forecast.add_argument("--method", choices=("auto", *METHODS), help="forecasting baseline")
+    forecast.add_argument(
+        "--window", type=_bounded_int(1, 365), default=7, help="moving-average window"
+    )
+    forecast.add_argument(
+        "--season-length", type=_bounded_int(2, 365), default=7, help="season length in days"
+    )
+    forecast.add_argument("--capacity-file", help="optional CSV with resource,capacity columns")
+    forecast.add_argument("--target-utilization", type=_positive_float, default=0.85)
+    forecast.add_argument("--safety-factor", type=_positive_float, default=1.0)
+    forecast.add_argument("--output", help="JSON output path, or - for stdout")
+
+    evaluate = commands.add_parser(
+        "evaluate", help="backtest candidate models on held-out recent days"
+    )
+    evaluate.add_argument("--input", required=True, help="CSV with date,resource,demand columns")
+    evaluate.add_argument("--test-size", type=_bounded_int(1, 364), default=7, help="held-out days")
+    evaluate.add_argument("--window", type=_bounded_int(1, 365), default=7)
+    evaluate.add_argument("--season-length", type=_bounded_int(2, 365), default=7)
+    evaluate.add_argument("--output", help="JSON output path, or - for stdout")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        observations = read_demand_csv(args.input)
+        if args.command == "forecast":
+            settings = (
+                Settings.from_env()
+                if args.horizon is None or args.method is None
+                else Settings()
+            )
+            capacities = read_capacity_csv(args.capacity_file) if args.capacity_file else None
+            payload = run_forecast(
+                observations,
+                args.horizon or settings.default_horizon,
+                args.method or settings.default_method,
+                window=args.window,
+                season_length=args.season_length,
+                current_capacities=capacities,
+                target_utilization=args.target_utilization,
+                safety_factor=args.safety_factor,
+            )
+        else:
+            groups: dict[str, list[float]] = {}
+            for observation in observations:
+                groups.setdefault(observation.resource, []).append(observation.demand)
+            payload = {
+                "schema_version": "1.0",
+                "test_size_days": args.test_size,
+                "series": [
+                    {
+                        "resource": resource,
+                        "evaluation": evaluate_methods(
+                            values,
+                            args.test_size,
+                            window=args.window,
+                            season_length=args.season_length,
+                        ),
+                    }
+                    for resource, values in sorted(groups.items())
+                ],
+                "notice": (
+                    "Backtest metrics are historical diagnostics, not guarantees "
+                    "of future performance."
+                ),
+            }
+        _write_json(payload, args.output)
+        return 0
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2

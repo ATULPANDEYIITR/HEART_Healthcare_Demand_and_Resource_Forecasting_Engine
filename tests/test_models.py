@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+import pytest
+
+from heart_forecast.models import error_metrics, evaluate_methods, forecast_values
+
+
+def test_naive_forecast_repeats_last_observation() -> None:
+    assert forecast_values([3, 4, 5], 3, "naive") == [5.0, 5.0, 5.0]
+
+
+def test_moving_average_uses_recent_window() -> None:
+    assert forecast_values([1, 2, 3, 9], 2, "moving_average", window=2) == [6.0, 6.0]
+
+
+def test_linear_trend_projects_and_clips_at_zero() -> None:
+    assert forecast_values([2, 4, 6], 2, "linear_trend") == pytest.approx([8, 10])
+    assert forecast_values([3, 2, 1], 2, "linear_trend") == [0.0, 0.0]
+
+
+def test_seasonal_naive_repeats_latest_pattern() -> None:
+    result = forecast_values(
+        [1, 2, 3, 4, 5, 6, 7], 9, "seasonal_naive", season_length=7
+    )
+    assert result == [1, 2, 3, 4, 5, 6, 7, 1, 2]
+
+
+@pytest.mark.parametrize("horizon", [0, -1, 366, True])
+def test_invalid_horizon_is_rejected(horizon: int) -> None:
+    with pytest.raises(ValueError):
+        forecast_values([1, 2], horizon, "naive")
+
+
+def test_bad_history_and_method_are_rejected() -> None:
+    with pytest.raises(ValueError, match="At least two"):
+        forecast_values([1], 1, "naive")
+    with pytest.raises(ValueError, match="finite"):
+        forecast_values([1, float("nan")], 1, "naive")
+    with pytest.raises(ValueError, match="Unknown method"):
+        forecast_values([1, 2], 1, "magic")
+    with pytest.raises(ValueError, match="at least 7"):
+        forecast_values([1, 2, 3], 1, "seasonal_naive")
+
+
+def test_error_metrics_and_zero_denominator() -> None:
+    metrics = error_metrics([10, 20], [12, 18])
+    assert metrics["mae"] == 2
+    assert metrics["rmse"] == pytest.approx(2)
+    assert metrics["wape_percent"] == pytest.approx(4 / 30 * 100)
+    assert error_metrics([0, 0], [0, 0])["wape_percent"] is None
+
+
+def test_expanding_window_evaluation_returns_supported_models() -> None:
+    results = evaluate_methods([10, 11, 12, 13, 14, 15, 16, 17, 18], test_size=2)
+    assert results
+    assert results[0]["mae"] is not None
+    assert all(item["observations"] == 2 for item in results)

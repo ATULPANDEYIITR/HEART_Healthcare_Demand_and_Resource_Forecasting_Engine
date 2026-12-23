@@ -1,1 +1,1 @@
-# Project dependencies
+# No third-party runtime dependencies. Install the package with: python -m pip install .
