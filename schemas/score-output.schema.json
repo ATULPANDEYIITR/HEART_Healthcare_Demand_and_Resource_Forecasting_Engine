@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HEART realized forecast scoring output",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "forecast_schema_version",
+    "actual_observation_count",
+    "actual_resources_without_forecast",
+    "series",
+    "overall",
+    "notice",
+    "quality_gate"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "forecast_schema_version": {
+      "const": "1.0"
+    },
+    "actual_observation_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "actual_resources_without_forecast": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "series": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "resource",
+          "status",
+          "forecast_point_count",
+          "matched_point_count",
+          "unmatched_forecast_point_count",
+          "actual_point_count",
+          "actual_points_without_forecast",
+          "scored_date_start",
+          "scored_date_end",
+          "metrics"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "resource": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "partially_scored",
+              "awaiting_actuals"
+            ]
+          },
+          "forecast_point_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "matched_point_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unmatched_forecast_point_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actual_point_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actual_points_without_forecast": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scored_date_start": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scored_date_end": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/metrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "overall": {
+      "type": "object",
+      "required": [
+        "forecast_point_count",
+        "matched_point_count",
+        "unmatched_forecast_point_count",
+        "actual_points_without_forecast",
+        "metrics"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "forecast_point_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "matched_point_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unmatched_forecast_point_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "actual_points_without_forecast": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metrics": {
+          "$ref": "#/$defs/metrics"
+        }
+      }
+    },
+    "notice": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quality_gate": {
+      "type": "object",
+      "required": [
+        "status",
+        "thresholds",
+        "evaluated_scopes",
+        "unscored_resources",
+        "breaches"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "not_configured",
+            "passed",
+            "failed",
+            "not_evaluable"
+          ]
+        },
+        "thresholds": {
+          "type": "object",
+          "required": [
+            "max_mae",
+            "max_wape_percent",
+            "max_abs_bias"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max_mae": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "max_wape_percent": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "max_abs_bias": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "evaluated_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unscored_resources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "breaches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "scope",
+              "metric",
+              "threshold",
+              "observed",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              },
+              "metric": {
+                "enum": [
+                  "mae",
+                  "wape_percent",
+                  "mean_error"
+                ]
+              },
+              "threshold": {
+                "type": "number",
+                "minimum": 0
+              },
+              "observed": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "reason": {
+                "enum": [
+                  "exceeded",
+                  "not_evaluable"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "metrics": {
+      "type": "object",
+      "required": [
+        "observations",
+        "mae",
+        "rmse",
+        "mean_error",
+        "wape_percent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mae": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rmse": {
+          "type": "number",
+          "minimum": 0
+        },
+        "mean_error": {
+          "type": "number"
+        },
+        "wape_percent": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

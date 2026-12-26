@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from heart_forecast.data import read_capacity_csv, read_demand_csv
+from heart_forecast.data import read_actuals_csv, read_capacity_csv, read_demand_csv
 
 
 def test_read_demand_csv_sorts_rows_by_resource_and_date(tmp_path) -> None:
@@ -68,3 +68,37 @@ def test_invalid_capacity_csv_is_rejected(tmp_path, body: str, message: str) -> 
     path.write_text(body, encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         read_capacity_csv(path)
+
+
+
+def test_actuals_csv_accepts_one_observation_and_date_gaps(tmp_path) -> None:
+    path = tmp_path / "actuals.csv"
+    path.write_text(
+        "date,resource,demand\n"
+        "2026-01-01,icu,12\n"
+        "2026-01-04,icu,14\n"
+        "2026-01-05,ward,40\n",
+        encoding="utf-8",
+    )
+
+    rows = read_actuals_csv(path)
+    assert [(row.resource, row.day.isoformat()) for row in rows] == [
+        ("icu", "2026-01-01"),
+        ("icu", "2026-01-04"),
+        ("ward", "2026-01-05"),
+    ]
+
+
+def test_actuals_csv_still_rejects_duplicate_and_invalid_values(tmp_path) -> None:
+    path = tmp_path / "actuals.csv"
+    path.write_text(
+        "date,resource,demand\n"
+        "2026-01-01,icu,12\n"
+        "2026-01-01,icu,13\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        read_actuals_csv(path)
+    path.write_text("date,resource,demand\n2026-01-01,icu,nan\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="finite"):
+        read_actuals_csv(path)

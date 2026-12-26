@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HEART input validation report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "valid",
+    "demand",
+    "capacity",
+    "warnings",
+    "notice"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "valid": {
+      "const": true
+    },
+    "demand": {
+      "type": "object",
+      "required": [
+        "observation_count",
+        "resource_count",
+        "date_start",
+        "date_end",
+        "resources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observation_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "resource_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "date_start": {
+          "type": "string",
+          "format": "date"
+        },
+        "date_end": {
+          "type": "string",
+          "format": "date"
+        },
+        "resources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "resource",
+              "observation_count",
+              "first_observation_date",
+              "last_observation_date"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "resource": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "observation_count": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "first_observation_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "last_observation_date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    "capacity": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "capacity_row_count",
+            "matched_resource_count",
+            "resources_without_capacity",
+            "capacity_resources_without_demand"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "capacity_row_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "matched_resource_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resources_without_capacity": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "capacity_resources_without_demand": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notice": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
