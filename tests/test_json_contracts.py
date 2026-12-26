@@ -8,7 +8,6 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from heart_forecast.cli import main
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
