@@ -1,12 +1,13 @@
 # JSON output contracts
 
-HEART emits JSON for all three CLI commands. The schemas are versioned independently of the Python package and describe the public payload shape. A schema match verifies structure and basic field constraints; it does not establish source-data accuracy or forecasting quality.
+HEART emits JSON for all four CLI commands. The schemas are versioned independently of the Python package and describe the public payload shape. A schema match verifies structure and basic field constraints; it does not establish source-data accuracy or forecasting quality.
 
 | Command | Schema | Purpose |
 |---|---|---|
 | `validate` | [validation-output.schema.json](../schemas/validation-output.schema.json) | Input counts, date coverage, capacity mapping, and warnings |
 | `forecast` | [forecast-output.schema.json](../schemas/forecast-output.schema.json) | Per-resource predictions, backtest diagnostics, and optional capacity plan |
 | `evaluate` | [evaluation-output.schema.json](../schemas/evaluation-output.schema.json) | Chronological backtest metrics at the requested lead time |
+| `score` | [score-output.schema.json](../schemas/score-output.schema.json) | Realized forecast accuracy and date/resource coverage |
 
 ## Validate inputs before forecasting
 
@@ -46,3 +47,17 @@ PY
 ```
 
 The same pattern applies to the validation and evaluation schema files. Date fields use the JSON Schema `date` format. The automated tests run schema checks against actual CLI output for each command.
+
+
+## Score realized forecast performance
+
+```bash
+heart-forecast score \
+  --forecast forecast.json \
+  --actual-input data/actual_daily_demand.csv \
+  --output forecast-score.json
+```
+
+Only exact resource and date matches are scored. Forecast points without actual observations remain unscored. Actual records outside the forecast's resource/date set are reported as unmatched actual coverage; they are not silently added to the metric denominator. A resource with no matching actuals is reported as `awaiting_actuals` when at least one other resource has a scored match. The command exits with an error when the entire supplied actual dataset has no matches.
+
+The score includes MAE, RMSE, signed mean error, and WAPE for each scored resource and an aggregate across all matched points. It measures a realized period; it is not a guarantee of future accuracy.

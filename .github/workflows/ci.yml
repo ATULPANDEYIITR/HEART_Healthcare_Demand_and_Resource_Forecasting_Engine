@@ -33,8 +33,21 @@ jobs:
         run: pytest -q
       - name: Smoke-test documented CLI
         run: |
-          heart-forecast forecast --input data/sample_daily_demand.csv --horizon 3 --method auto --output /tmp/heart-forecast.json
+          heart-forecast validate --input data/sample_daily_demand.csv --capacity-file data/sample_capacity.csv --strict-capacity --output /tmp/heart-validation.json
+          python -m json.tool /tmp/heart-validation.json > /dev/null
+          heart-forecast forecast --input data/sample_daily_demand.csv --capacity-file data/sample_capacity.csv --horizon 3 --method auto --output /tmp/heart-forecast.json
           python -m json.tool /tmp/heart-forecast.json > /dev/null
+          cat > /tmp/heart-actuals.csv <<'EOF'
+          date,resource,demand
+          2026-11-15,emergency_visits,60
+          2026-11-16,emergency_visits,61
+          2026-11-15,inpatient_beds,87
+          2026-11-16,inpatient_beds,88
+          2026-11-15,icu_beds,14
+          2026-11-16,icu_beds,15
+          EOF
+          heart-forecast score --forecast /tmp/heart-forecast.json --actual-input /tmp/heart-actuals.csv --output /tmp/heart-score.json
+          python -m json.tool /tmp/heart-score.json > /dev/null
       - name: Build wheel
         run: python -m pip wheel . --no-deps --wheel-dir dist
       - name: Build container image

@@ -19,6 +19,9 @@ HEART (Healthcare Demand and Resource Forecasting Engine) produces transparent s
 - [x] Verify the Docker Compose batch run and validate its JSON output in hosted CI.
 - [x] Add a preflight CSV validation command with resource-level date coverage and explicit capacity mapping warnings.
 - [x] Publish versioned JSON output schemas and validate CLI payloads against them in automated tests.
+- [x] Score previously saved forecasts against realized aggregate demand with explicit resource/date matching and unscored coverage.
+- [x] Add strict capacity preflight mode and scheduled-run wrappers for Windows and Linux.
+- [x] Add a version-tagged multi-platform GHCR publishing workflow with SBOM and provenance generation.
 - [x] Document setup, usage, configuration, architecture, deployment, privacy, modeling limitations, and troubleshooting.
 - [ ] Create backup and release Git tags. The connected GitHub interface does not expose tag or release creation; the original commit is preserved on the `backup-before-agent` branch.
 
@@ -31,4 +34,4 @@ HEART (Healthcare Demand and Resource Forecasting Engine) produces transparent s
 
 ## Delivery boundaries
 
-HEART remains a command-line batch tool. The Docker image and Compose configuration are deployment artefacts; no image registry, cloud runtime, production data, or live service URL is configured.
+HEART remains a command-line batch application. It can be installed as a local CLI, run as a scheduled job, or packaged into a hardened Docker image. The GHCR publishing workflow is configured but requires a version tag to publish. No hosted web application, database, production dataset, or live service URL is provisioned. Production use still requires local operational validation, access-controlled storage, and an accountable operator.

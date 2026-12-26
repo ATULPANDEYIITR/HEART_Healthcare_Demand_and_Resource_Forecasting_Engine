@@ -15,6 +15,7 @@ from .config import Settings
 from .data import Observation, read_capacity_csv, read_demand_csv
 from .forecast import run_forecast
 from .models import METHODS, evaluate_methods
+from .monitoring import score_forecast
 
 
 def _bounded_int(minimum: int, maximum: int):
@@ -144,6 +145,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     validate.add_argument("--input", required=True, help="CSV with date,resource,demand columns")
     validate.add_argument("--capacity-file", help="optional CSV with resource,capacity columns")
+    validate.add_argument(
+        "--strict-capacity",
+        action="store_true",
+        help="return exit code 3 when supplied capacity rows do not cover demand resources exactly",
+    )
     validate.add_argument("--output", help="JSON output path, or - for stdout")
 
     forecast = commands.add_parser("forecast", help="forecast one or more resource series")
@@ -177,6 +183,17 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--window", type=_bounded_int(1, 365), default=7)
     evaluate.add_argument("--season-length", type=_bounded_int(2, 365), default=7)
     evaluate.add_argument("--output", help="JSON output path, or - for stdout")
+
+    score = commands.add_parser(
+        "score", help="score a saved forecast against later actual observations"
+    )
+    score.add_argument("--forecast", required=True, help="saved HEART forecast JSON file")
+    score.add_argument(
+        "--actual-input",
+        required=True,
+        help="CSV with date,resource,demand columns for realized observations",
+    )
+    score.add_argument("--output", help="JSON output path, or - for stdout")
     return parser
 
 
@@ -184,6 +201,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "score":
+            actual_observations = read_demand_csv(args.actual_input)
+            payload = score_forecast(args.forecast, actual_observations)
+            _write_json(payload, args.output)
+            return 0
+
         observations = read_demand_csv(args.input)
         if args.command == "validate":
             capacities = read_capacity_csv(args.capacity_file) if args.capacity_file else None
@@ -232,6 +255,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ),
             }
         _write_json(payload, args.output)
+        if args.command == "validate" and args.strict_capacity and payload["warnings"]:
+            return 3
         return 0
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

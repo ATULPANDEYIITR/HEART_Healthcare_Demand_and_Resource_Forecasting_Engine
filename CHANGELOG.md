@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-12-26
+
+- Added the `score` command for post-forecast monitoring against realized resource/day observations, with per-resource and aggregate error metrics and explicit unscored coverage.
+- Added strict capacity preflight mode for scheduled runs.
+- Added cross-platform scheduled-run wrappers and tag-triggered multi-platform GHCR publishing with SBOM and provenance.
+- Published a JSON Schema for scoring output and expanded automated CLI contract tests.
+
 ## Unreleased
 
 - Added a preflight `validate` command that summarizes demand coverage and reports unmatched or missing capacity rows.
