@@ -48,6 +48,11 @@ jobs:
           EOF
           heart-forecast score --forecast /tmp/heart-forecast.json --actual-input /tmp/heart-actuals.csv --output /tmp/heart-score.json
           python -m json.tool /tmp/heart-score.json > /dev/null
+      - name: Smoke-test scheduled run wrapper
+        run: |
+          bash deploy/run_forecast.sh data/sample_daily_demand.csv data/sample_capacity.csv /tmp/heart-scheduled 3 auto
+          test "$(find /tmp/heart-scheduled -maxdepth 1 -type f -name '*.json' | wc -l)" -eq 2
+          for result in /tmp/heart-scheduled/*.json; do python -m json.tool "$result" > /dev/null; done
       - name: Build wheel
         run: python -m pip wheel . --no-deps --wheel-dir dist
       - name: Build container image

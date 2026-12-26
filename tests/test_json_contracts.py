@@ -106,10 +106,11 @@ def test_forecast_and_evaluate_cli_outputs_match_published_schemas(tmp_path, cap
     assert evaluation_payload["forecast_horizon_days"] == 2
     assert len(evaluation_payload["series"]) == 2
 
+
 def test_validate_strict_capacity_returns_distinct_exit_code_and_json(tmp_path, capsys) -> None:
     demand, _ = _write_inputs(tmp_path)
     capacity = tmp_path / "partial-capacity.csv"
-    capacity.write_text("resource,capacity\\nicu_beds,18\\n", encoding="utf-8")
+    capacity.write_text("resource,capacity\nicu_beds,18\n", encoding="utf-8")
 
     assert main(
         [

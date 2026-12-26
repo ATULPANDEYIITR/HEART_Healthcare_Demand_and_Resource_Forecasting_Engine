@@ -46,7 +46,7 @@ print("Forecast payload matches the HEART output contract.")
 PY
 ```
 
-The same pattern applies to the validation and evaluation schema files. Date fields use the JSON Schema `date` format. The automated tests run schema checks against actual CLI output for each command.
+The same pattern applies to the validation, evaluation, and score schema files. Date fields use the JSON Schema `date` format. The automated tests run schema checks against actual CLI output for each command.
 
 
 ## Score realized forecast performance

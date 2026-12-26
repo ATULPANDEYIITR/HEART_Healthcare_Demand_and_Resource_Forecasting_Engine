@@ -79,7 +79,8 @@ def _read_forecast(path: str | Path) -> dict[str, dict[date, float]]:
                 ) from exc
             if not math.isfinite(prediction) or prediction < 0:
                 raise ValueError(
-                    f"Forecast prediction for '{resource}' on {day} must be finite and non-negative."
+                    f"Forecast prediction for '{resource}' on {day} must be finite and "
+                    "non-negative."
                 )
             if day in resource_forecast:
                 raise ValueError(

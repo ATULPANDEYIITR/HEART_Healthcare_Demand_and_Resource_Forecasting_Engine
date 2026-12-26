@@ -1,15 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Added a preflight `validate` command that summarizes demand coverage and reports unmatched or missing capacity rows.
+
 ## 0.2.0 - 2026-12-26
 
 - Added the `score` command for post-forecast monitoring against realized resource/day observations, with per-resource and aggregate error metrics and explicit unscored coverage.
 - Added strict capacity preflight mode for scheduled runs.
 - Added cross-platform scheduled-run wrappers and tag-triggered multi-platform GHCR publishing with SBOM and provenance.
 - Published a JSON Schema for scoring output and expanded automated CLI contract tests.
-
-## Unreleased
-
-- Added a preflight `validate` command that summarizes demand coverage and reports unmatched or missing capacity rows.
 - Published JSON Schemas for validation, forecast, and evaluation output; contract tests validate CLI payloads and date formats.
 - Aligned automatic baseline selection with the requested forecast horizon when sufficient daily history is available; retained a one-day fallback for shorter series.
 - Added a configurable lead time to the standalone backtesting command.
