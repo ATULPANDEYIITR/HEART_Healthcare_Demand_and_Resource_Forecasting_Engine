@@ -95,6 +95,10 @@ def _read_forecast(path: str | Path) -> dict[str, dict[date, float]]:
 def score_forecast(
     forecast_path: str | Path,
     actual_observations: Sequence[Observation],
+    *,
+    max_mae: float | None = None,
+    max_wape_percent: float | None = None,
+    max_abs_bias: float | None = None,
 ) -> dict[str, Any]:
     """Compare saved daily predictions with later observations at matching dates.
 
@@ -195,6 +199,87 @@ def score_forecast(
         len(actuals[resource]) for resource in actual_resources_without_forecast
     )
 
+    thresholds = {
+        "max_mae": max_mae,
+        "max_wape_percent": max_wape_percent,
+        "max_abs_bias": max_abs_bias,
+    }
+    for name, threshold in thresholds.items():
+        if threshold is not None and (
+            isinstance(threshold, bool)
+            or not isinstance(threshold, (int, float))
+            or not math.isfinite(float(threshold))
+            or threshold < 0
+        ):
+            raise ValueError(f"{name} must be a finite non-negative number.")
+
+    configured = any(value is not None for value in thresholds.values())
+    evaluated_scopes: list[str] = []
+    breaches: list[dict[str, object]] = []
+    scoped_metrics: list[tuple[str, dict[str, object]]] = []
+    unscored_resources: list[str] = []
+    for report in series_reports:
+        metrics = report["metrics"]
+        if isinstance(metrics, dict):
+            scoped_metrics.append((f"resource:{report['resource']}", metrics))
+        else:
+            unscored_resources.append(str(report["resource"]))
+    overall_metrics = error_metrics(scored_actual, scored_prediction)
+    scoped_metrics.append(("overall", overall_metrics))
+
+    metric_thresholds = (
+        ("mae", max_mae, "mae"),
+        ("wape_percent", max_wape_percent, "wape_percent"),
+        ("mean_error", max_abs_bias, "mean_error"),
+    )
+    for scope, metrics in scoped_metrics:
+        evaluated_scopes.append(scope)
+        for metric_name, threshold, metric_key in metric_thresholds:
+            if threshold is None:
+                continue
+            observed_value = metrics[metric_key]
+            if observed_value is None:
+                breaches.append(
+                    {
+                        "scope": scope,
+                        "metric": metric_name,
+                        "threshold": threshold,
+                        "observed": None,
+                        "reason": "not_evaluable",
+                    }
+                )
+                continue
+            comparison_value = (
+                abs(float(observed_value)) if metric_key == "mean_error" else float(observed_value)
+            )
+            if comparison_value > threshold:
+                breaches.append(
+                    {
+                        "scope": scope,
+                        "metric": metric_name,
+                        "threshold": threshold,
+                        "observed": comparison_value,
+                        "reason": "exceeded",
+                    }
+                )
+
+    if not configured:
+        gate_status = "not_configured"
+    elif any(item["reason"] == "exceeded" for item in breaches):
+        gate_status = "failed"
+    elif breaches:
+        gate_status = "not_evaluable"
+    else:
+        gate_status = "passed"
+
+    quality_gate = {
+        "status": gate_status,
+        "thresholds": thresholds,
+        "evaluated_scopes": evaluated_scopes,
+        "unscored_resources": unscored_resources,
+        "breaches": breaches,
+    }
+
     return {
         "schema_version": "1.0",
         "forecast_schema_version": "1.0",
@@ -206,8 +291,9 @@ def score_forecast(
             "matched_point_count": total_matched_points,
             "unmatched_forecast_point_count": total_forecast_points - total_matched_points,
             "actual_points_without_forecast": total_unmatched_actual_points,
-            "metrics": error_metrics(scored_actual, scored_prediction),
+            "metrics": overall_metrics,
         },
+        "quality_gate": quality_gate,
         "notice": (
             "Metrics use only exact resource/date matches. Unobserved forecast dates are not "
             "treated as zero. Scores describe this realized period and do not guarantee future "

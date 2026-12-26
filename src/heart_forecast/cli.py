@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import Settings
-from .data import Observation, read_capacity_csv, read_demand_csv
+from .data import Observation, read_actuals_csv, read_capacity_csv, read_demand_csv
 from .forecast import run_forecast
 from .models import METHODS, evaluate_methods
 from .monitoring import score_forecast
@@ -38,6 +38,16 @@ def _positive_float(value: str) -> float:
         raise argparse.ArgumentTypeError("must be numeric") from exc
     if not math.isfinite(parsed) or parsed <= 0:
         raise argparse.ArgumentTypeError("must be a finite number greater than zero")
+    return parsed
+
+
+def _non_negative_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be numeric") from exc
+    if not math.isfinite(parsed) or parsed < 0:
+        raise argparse.ArgumentTypeError("must be a finite non-negative number")
     return parsed
 
 
@@ -193,6 +203,21 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="CSV with date,resource,demand columns for realized observations",
     )
+    score.add_argument(
+        "--max-mae",
+        type=_non_negative_float,
+        help="fail the quality gate when any scored resource or overall MAE exceeds this limit",
+    )
+    score.add_argument(
+        "--max-wape-percent",
+        type=_non_negative_float,
+        help="fail the quality gate when WAPE exceeds this percentage limit",
+    )
+    score.add_argument(
+        "--max-abs-bias",
+        type=_non_negative_float,
+        help="fail the quality gate when absolute mean error exceeds this limit",
+    )
     score.add_argument("--output", help="JSON output path, or - for stdout")
     return parser
 
@@ -202,9 +227,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "score":
-            actual_observations = read_demand_csv(args.actual_input)
-            payload = score_forecast(args.forecast, actual_observations)
+            actual_observations = read_actuals_csv(args.actual_input)
+            payload = score_forecast(
+                args.forecast,
+                actual_observations,
+                max_mae=args.max_mae,
+                max_wape_percent=args.max_wape_percent,
+                max_abs_bias=args.max_abs_bias,
+            )
             _write_json(payload, args.output)
+            gate_status = payload["quality_gate"]["status"]
+            if gate_status == "failed":
+                return 4
+            if gate_status == "not_evaluable":
+                return 5
             return 0
 
         observations = read_demand_csv(args.input)
