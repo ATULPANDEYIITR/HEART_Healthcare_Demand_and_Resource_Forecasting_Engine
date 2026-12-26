@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import Settings
-from .data import read_capacity_csv, read_demand_csv
+from .data import Observation, read_capacity_csv, read_demand_csv
 from .forecast import run_forecast
 from .models import METHODS, evaluate_methods
 
@@ -67,6 +67,70 @@ def _write_json(payload: object, output: str | None) -> None:
             Path(temporary_name).unlink()
 
 
+def _build_validation_report(
+    observations: Sequence[Observation],
+    capacities: dict[str, int] | None,
+) -> dict[str, object]:
+    """Summarize validated input coverage and make capacity mismatches explicit."""
+    grouped: dict[str, list[Observation]] = {}
+    for observation in observations:
+        grouped.setdefault(observation.resource, []).append(observation)
+
+    resources = []
+    for resource, rows in sorted(grouped.items()):
+        rows.sort(key=lambda item: item.day)
+        resources.append(
+            {
+                "resource": resource,
+                "observation_count": len(rows),
+                "first_observation_date": rows[0].day.isoformat(),
+                "last_observation_date": rows[-1].day.isoformat(),
+            }
+        )
+
+    demand_resources = set(grouped)
+    warnings: list[str] = []
+    capacity_report: dict[str, object] | None = None
+    if capacities is not None:
+        capacity_resources = set(capacities)
+        resources_without_capacity = sorted(demand_resources - capacity_resources)
+        capacity_resources_without_demand = sorted(capacity_resources - demand_resources)
+        capacity_report = {
+            "capacity_row_count": len(capacities),
+            "matched_resource_count": len(demand_resources & capacity_resources),
+            "resources_without_capacity": resources_without_capacity,
+            "capacity_resources_without_demand": capacity_resources_without_demand,
+        }
+        if resources_without_capacity:
+            warnings.append(
+                "Demand resources without capacity rows: "
+                + ", ".join(resources_without_capacity)
+            )
+        if capacity_resources_without_demand:
+            warnings.append(
+                "Capacity rows without demand series: "
+                + ", ".join(capacity_resources_without_demand)
+            )
+
+    return {
+        "schema_version": "1.0",
+        "valid": True,
+        "demand": {
+            "observation_count": len(observations),
+            "resource_count": len(resources),
+            "date_start": min(item.day for item in observations).isoformat(),
+            "date_end": max(item.day for item in observations).isoformat(),
+            "resources": resources,
+        },
+        "capacity": capacity_report,
+        "warnings": warnings,
+        "notice": (
+            "Validation confirms CSV structure and daily continuity only. It does not "
+            "establish data accuracy, forecast suitability, or operational readiness."
+        ),
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="heart-forecast",
@@ -74,6 +138,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    validate = commands.add_parser(
+        "validate", help="validate demand and optional capacity CSVs without forecasting"
+    )
+    validate.add_argument("--input", required=True, help="CSV with date,resource,demand columns")
+    validate.add_argument("--capacity-file", help="optional CSV with resource,capacity columns")
+    validate.add_argument("--output", help="JSON output path, or - for stdout")
 
     forecast = commands.add_parser("forecast", help="forecast one or more resource series")
     forecast.add_argument("--input", required=True, help="CSV with date,resource,demand columns")
@@ -114,7 +185,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         observations = read_demand_csv(args.input)
-        if args.command == "forecast":
+        if args.command == "validate":
+            capacities = read_capacity_csv(args.capacity_file) if args.capacity_file else None
+            payload = _build_validation_report(observations, capacities)
+        elif args.command == "forecast":
             settings = (
                 Settings.from_env()
                 if args.horizon is None or args.method is None

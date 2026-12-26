@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a preflight `validate` command that summarizes demand coverage and reports unmatched or missing capacity rows.
+- Published JSON Schemas for validation, forecast, and evaluation output; contract tests validate CLI payloads and date formats.
 - Aligned automatic baseline selection with the requested forecast horizon when sufficient daily history is available; retained a one-day fallback for shorter series.
 - Added a configurable lead time to the standalone backtesting command.
 - Added signed forecast-bias reporting and numeric-stability safeguards for very large finite values.

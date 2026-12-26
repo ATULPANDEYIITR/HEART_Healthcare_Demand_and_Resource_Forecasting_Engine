@@ -8,7 +8,8 @@ HEART is a small, transparent forecasting toolkit for **aggregated daily healthc
 - Automatic model selection using expanding-window evaluation aligned to the requested forecast horizon when enough history exists.
 - Forecast evaluation reports signed mean-error bias alongside MAE, RMSE, and WAPE.
 - Optional capacity planning with a target utilization and explicit safety factor.
-- Strict daily CSV validation and stable JSON output for downstream tools.
+- Strict daily CSV validation, a preflight coverage report, and stable JSON output for downstream tools.
+- Machine-readable JSON Schemas for validation, forecast, and backtest results, checked in CI.
 - Python CLI, automated tests and CI, and a non-root Docker image.
 - No third-party runtime dependencies.
 
@@ -29,7 +30,7 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ~~~
 
-The runtime package uses only the Python standard library. The dev extra installs pytest and Ruff for local quality checks.
+The runtime package uses only the Python standard library. The dev extra installs pytest, Ruff, and jsonschema for local quality checks and output-contract tests.
 
 ## Input data
 
@@ -48,6 +49,14 @@ Optional capacity input is a UTF-8 CSV with resource,capacity columns. Capacity 
 Example files are in data/. They are synthetic and are not real facility observations.
 
 ## Usage
+
+Validate both input files before running a forecast:
+
+~~~bash
+heart-forecast validate --input data/sample_daily_demand.csv --capacity-file data/sample_capacity.csv --output validation.json
+~~~
+
+The validation report summarizes observation counts and date coverage per resource. It also identifies demand resources without capacity rows and capacity rows that do not match any demand series. These mismatches are warnings, not file-format failures; review them before interpreting a capacity plan.
 
 Forecast all resources for 14 days using automatic baseline selection:
 
@@ -111,7 +120,7 @@ CSV observations -> validation and grouping -> baseline evaluation -> forecast
 
 Core modules live under src/heart_forecast/: data.py validates CSV inputs, models.py contains forecasting and metrics, forecast.py coordinates resource series, planning.py calculates capacity gaps, and cli.py exposes the commands.
 
-Further detail: architecture.md, data-format.md, and limitations.md in docs/.
+Further detail: architecture.md, data-format.md, json-output.md, and limitations.md in docs/. The JSON contracts are published under schemas/.
 
 ## Testing and development
 

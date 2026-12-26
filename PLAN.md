@@ -17,6 +17,8 @@ HEART (Healthcare Demand and Resource Forecasting Engine) produces transparent s
 - [x] Add automated tests, Ruff linting, Python 3.11-3.15 CI, wheel builds, CLI smoke tests, and monthly Dependabot checks.
 - [x] Provide a non-root, network-isolated Docker image and read-only Compose example.
 - [x] Verify the Docker Compose batch run and validate its JSON output in hosted CI.
+- [x] Add a preflight CSV validation command with resource-level date coverage and explicit capacity mapping warnings.
+- [x] Publish versioned JSON output schemas and validate CLI payloads against them in automated tests.
 - [x] Document setup, usage, configuration, architecture, deployment, privacy, modeling limitations, and troubleshooting.
 - [ ] Create backup and release Git tags. The connected GitHub interface does not expose tag or release creation; the original commit is preserved on the `backup-before-agent` branch.
 
