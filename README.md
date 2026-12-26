@@ -78,7 +78,15 @@ After forecast dates have occurred, score the saved forecast against actual aggr
 heart-forecast score --forecast forecast.json --actual-input data/actual_daily_demand.csv --output forecast-score.json
 ~~~
 
-Scoring uses exact resource/date matches only. Future dates without actuals remain unscored, not zero-demand observations. Actual rows outside the forecast period are reported separately and excluded from forecast-error metrics.
+Scoring uses exact resource/date matches only. Actuals may contain a single observation per resource and may have missing dates; they are validated for duplicate keys, invalid dates, non-finite values, and malformed rows without imposing the consecutive-day requirement used for model training. Future dates without actuals remain unscored, not zero-demand observations. Actual rows outside the forecast period are reported separately and excluded from forecast-error metrics.
+
+Optional quality gates apply to every scored resource and the overall result:
+
+~~~bash
+heart-forecast score --forecast forecast.json --actual-input data/actual_daily_demand.csv --max-mae 8 --max-wape-percent 15 --max-abs-bias 5 --output forecast-score.json
+~~~
+
+The score report is always written when a quality gate fails. Exit code 4 means one or more configured thresholds were exceeded. Exit code 5 means a configured metric could not be evaluated, such as WAPE when all matched actual demand is zero. Without thresholds, scoring returns exit code 0 when the input can be scored.
 
 Include an optional capacity comparison:
 
@@ -219,6 +227,8 @@ The image name is `ghcr.io/atulpandeyiitr/heart-healthcare-demand-and-resource-f
 - **Strict validation exit code 3:** inspect the JSON warnings for demand resources without capacity or unused capacity rows.
 - **Score reports no matches:** confirm the actual CSV uses the same resource labels and ISO dates as the saved forecast.
 - **Awaiting actuals:** the forecast date has not yet appeared in the actual dataset; it is not counted as zero demand.
+- **Score exit code 4:** inspect the quality-gate breaches for MAE, WAPE, or absolute-bias threshold violations.
+- **Score exit code 5:** a configured metric was not evaluable, such as WAPE when matched actual demand sums to zero.
 - **Command not found:** activate the virtual environment and reinstall with python -m pip install -e .
 - **Invalid environment defaults:** check HEART_FORECAST_DEFAULT_HORIZON and HEART_FORECAST_DEFAULT_METHOD against the documented values.
 

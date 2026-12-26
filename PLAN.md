@@ -20,6 +20,8 @@ HEART (Healthcare Demand and Resource Forecasting Engine) produces transparent s
 - [x] Add a preflight CSV validation command with resource-level date coverage and explicit capacity mapping warnings.
 - [x] Publish versioned JSON output schemas and validate CLI payloads against them in automated tests.
 - [x] Score previously saved forecasts against realized aggregate demand with explicit resource/date matching and unscored coverage.
+- [x] Accept sparse/single-day actual observations for scoring without weakening forecasting training-data continuity checks.
+- [x] Add optional MAE, WAPE, and absolute-bias score quality gates with threshold breach reporting.
 - [x] Add strict capacity preflight mode and scheduled-run wrappers for Windows and Linux.
 - [x] Add a version-tagged multi-platform GHCR publishing workflow with SBOM and provenance generation.
 - [x] Document setup, usage, configuration, architecture, deployment, privacy, modeling limitations, and troubleshooting.

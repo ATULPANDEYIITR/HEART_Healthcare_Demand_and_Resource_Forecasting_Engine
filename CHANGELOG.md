@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Allow post-forecast scoring with sparse or single-day actual observations while retaining strict continuity rules for forecasting input.
+- Add optional MAE, WAPE, and absolute-bias quality gates with machine-readable breach details and distinct non-zero CLI exit codes.
+- Add regression coverage for sparse actuals, duplicate rows, threshold breaches, passing thresholds, and undefined WAPE.
 - Added a preflight `validate` command that summarizes demand coverage and reports unmatched or missing capacity rows.
 
 ## 0.2.0 - 2026-12-26

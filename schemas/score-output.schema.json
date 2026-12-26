@@ -9,7 +9,8 @@
     "actual_resources_without_forecast",
     "series",
     "overall",
-    "notice"
+    "notice",
+    "quality_gate"
   ],
   "additionalProperties": false,
   "properties": {
@@ -152,6 +153,118 @@
     "notice": {
       "type": "string",
       "minLength": 1
+    },
+    "quality_gate": {
+      "type": "object",
+      "required": [
+        "status",
+        "thresholds",
+        "evaluated_scopes",
+        "unscored_resources",
+        "breaches"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "not_configured",
+            "passed",
+            "failed",
+            "not_evaluable"
+          ]
+        },
+        "thresholds": {
+          "type": "object",
+          "required": [
+            "max_mae",
+            "max_wape_percent",
+            "max_abs_bias"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max_mae": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "max_wape_percent": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "max_abs_bias": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "evaluated_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unscored_resources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "breaches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "scope",
+              "metric",
+              "threshold",
+              "observed",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              },
+              "metric": {
+                "enum": [
+                  "mae",
+                  "wape_percent",
+                  "mean_error"
+                ]
+              },
+              "threshold": {
+                "type": "number",
+                "minimum": 0
+              },
+              "observed": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "reason": {
+                "enum": [
+                  "exceeded",
+                  "not_evaluable"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

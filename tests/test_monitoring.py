@@ -149,3 +149,106 @@ def test_score_rejects_invalid_saved_forecast(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert message in captured.err
+
+
+
+def test_score_accepts_a_single_sparse_actual_observation(tmp_path, capsys) -> None:
+    forecast_path, actual_path = _write_forecast_and_actuals(tmp_path)
+    actual_path.write_text(
+        "date,resource,demand\n2026-01-16,icu_beds,13\n",
+        encoding="utf-8",
+    )
+
+    assert main(
+        [
+            "score",
+            "--forecast",
+            str(forecast_path),
+            "--actual-input",
+            str(actual_path),
+        ]
+    ) == 0
+    payload = json.loads(capsys.readouterr().out)
+    _assert_score_schema(payload)
+    assert payload["actual_observation_count"] == 1
+    assert payload["overall"]["matched_point_count"] == 1
+    assert payload["overall"]["metrics"]["mae"] == 0
+    assert payload["series"][0]["status"] == "partially_scored"
+    assert payload["series"][1]["status"] == "awaiting_actuals"
+
+
+def test_score_quality_gate_fails_and_preserves_report(tmp_path, capsys) -> None:
+    forecast_path, actual_path = _write_forecast_and_actuals(tmp_path)
+
+    assert main(
+        [
+            "score",
+            "--forecast",
+            str(forecast_path),
+            "--actual-input",
+            str(actual_path),
+            "--max-mae",
+            "0.5",
+            "--max-abs-bias",
+            "0.5",
+        ]
+    ) == 4
+    payload = json.loads(capsys.readouterr().out)
+    _assert_score_schema(payload)
+    assert payload["quality_gate"]["status"] == "failed"
+    assert payload["quality_gate"]["thresholds"]["max_mae"] == 0.5
+    assert payload["quality_gate"]["thresholds"]["max_abs_bias"] == 0.5
+    assert payload["quality_gate"]["breaches"]
+
+
+def test_score_quality_gate_passes_when_thresholds_are_met(tmp_path, capsys) -> None:
+    forecast_path, actual_path = _write_forecast_and_actuals(tmp_path)
+
+    assert main(
+        [
+            "score",
+            "--forecast",
+            str(forecast_path),
+            "--actual-input",
+            str(actual_path),
+            "--max-mae",
+            "1",
+            "--max-wape-percent",
+            "8",
+            "--max-abs-bias",
+            "1",
+        ]
+    ) == 0
+    payload = json.loads(capsys.readouterr().out)
+    _assert_score_schema(payload)
+    assert payload["quality_gate"]["status"] == "passed"
+    assert payload["quality_gate"]["breaches"] == []
+
+
+def test_score_quality_gate_fails_closed_when_wape_is_undefined(tmp_path, capsys) -> None:
+    forecast_path, actual_path = _write_forecast_and_actuals(tmp_path)
+    actual_path.write_text(
+        "date,resource,demand\n"
+        "2026-01-15,icu_beds,0\n"
+        "2026-01-16,icu_beds,0\n",
+        encoding="utf-8",
+    )
+
+    assert main(
+        [
+            "score",
+            "--forecast",
+            str(forecast_path),
+            "--actual-input",
+            str(actual_path),
+            "--max-wape-percent",
+            "20",
+        ]
+    ) == 5
+    payload = json.loads(capsys.readouterr().out)
+    _assert_score_schema(payload)
+    assert payload["quality_gate"]["status"] == "not_evaluable"
+    assert any(
+        item["reason"] == "not_evaluable"
+        for item in payload["quality_gate"]["breaches"]
+    )

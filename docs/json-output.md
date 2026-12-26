@@ -58,6 +58,18 @@ heart-forecast score \
   --output forecast-score.json
 ```
 
-Only exact resource and date matches are scored. Forecast points without actual observations remain unscored. Actual records outside the forecast's resource/date set are reported as unmatched actual coverage; they are not silently added to the metric denominator. A resource with no matching actuals is reported as `awaiting_actuals` when at least one other resource has a scored match. The command exits with an error when the entire supplied actual dataset has no matches.
+Only exact resource and date matches are scored. Actuals can be a single day or can contain gaps. Forecast points without actual observations remain unscored. Actual records outside the forecast's resource/date set are reported as unmatched actual coverage; they are not silently added to the metric denominator. A resource with no matching actuals is reported as `awaiting_actuals` when at least one other resource has a scored match. The command exits with an error when the entire supplied actual dataset has no matches.
 
 The score includes MAE, RMSE, signed mean error, and WAPE for each scored resource and an aggregate across all matched points. It measures a realized period; it is not a guarantee of future accuracy.
+
+
+## Optional quality gates
+
+The score command accepts `--max-mae`, `--max-wape-percent`, and `--max-abs-bias`. Each threshold is checked against every resource with scored actuals and against the overall metric. Absolute bias is used for the bias threshold.
+
+- `not_configured`: no thresholds were supplied.
+- `passed`: all evaluated metrics are at or below their configured thresholds.
+- `failed`: at least one metric exceeds a configured threshold (CLI exit code 4).
+- `not_evaluable`: a configured metric is undefined, for example WAPE when matched actual demand sums to zero (CLI exit code 5).
+
+The scoring JSON is written before either non-zero quality-gate exit code is returned, so scheduled systems can archive and inspect the diagnostic result.
