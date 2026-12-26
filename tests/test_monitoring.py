@@ -3,11 +3,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
 import pytest
+from jsonschema import Draft202012Validator, FormatChecker
 
 from heart_forecast.cli import main
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
